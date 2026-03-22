@@ -4,6 +4,8 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.time.Instant;
+import java.util.Map;
+
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.JedisPool;
 
@@ -22,8 +24,31 @@ public class RateLimiter {
   }
 
   public boolean pass() {
-    // TODO: Implementation
-    return false;
+    long currentTimeMillis = System.currentTimeMillis();
+    long windowDurationMillis = timeWindowSeconds * 1000;
+
+    // Знаение у field должно представлять собой currentTimeMillis
+    // Если fieldTime + windowDurationMillis > currentTimeMillis, значит время еще есть и запись не протухла (учитываем)
+    // Если fieldTime + windowDurationMillis <= currentTimeMillis, значит запись протухла (не учитываем при счете) и можем удалять
+    Map<String, String> allFields = redis.hgetAll(label);
+
+    int requestCounterByLabel = 0;
+    for (Map.Entry<String, String> entry : allFields.entrySet()) {
+      long fieldTime = Long.parseLong(entry.getKey());
+
+      if (fieldTime + windowDurationMillis > currentTimeMillis){
+        requestCounterByLabel += Integer.parseInt(entry.getValue());
+      }else {
+        redis.hdel(label, entry.getKey());
+      }
+    }
+
+    boolean isAllowed = requestCounterByLabel < maxRequestCount;
+    if (isAllowed){
+      redis.hincrBy(label, Long.toString(currentTimeMillis), 1);
+    }
+
+    return isAllowed;
   }
 
   public static void main(String[] args) {
