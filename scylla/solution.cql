@@ -25,7 +25,6 @@ CREATE TABLE scylla_task.posts_by_user (
     user_id      INT,
     created_at   TIMESTAMP,
     post_id      INT,
-    topic_id     INT,
     content      TEXT,
     username     TEXT,
     PRIMARY KEY (user_id, created_at, post_id)
@@ -63,7 +62,7 @@ CREATE TABLE scylla_task.posts_by_topic_and_day (
     user_id    INT,
     username   TEXT,
     content    TEXT,
-    PRIMARY KEY ((topic_id, post_day), created_at)
+    PRIMARY KEY ((topic_id, post_day), created_at, post_id)
 ) WITH CLUSTERING ORDER BY (created_at DESC);
 
 SELECT user_id,

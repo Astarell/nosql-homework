@@ -4,6 +4,8 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import redis.clients.jedis.Jedis;
@@ -33,19 +35,24 @@ public class RateLimiter {
     Map<String, String> allFields = redis.hgetAll(label);
 
     int requestCounterByLabel = 0;
+    List<String> recordsForDeleting = new ArrayList<>();
     for (Map.Entry<String, String> entry : allFields.entrySet()) {
       long fieldTime = Long.parseLong(entry.getKey());
 
       if (fieldTime + windowDurationMillis > currentTimeMillis){
         requestCounterByLabel += Integer.parseInt(entry.getValue());
       }else {
-        redis.hdel(label, entry.getKey());
+        recordsForDeleting.add(entry.getKey());
       }
     }
+
+    if (!recordsForDeleting.isEmpty())
+      redis.hdel(label, recordsForDeleting.toArray(new String[0]));
 
     boolean isAllowed = requestCounterByLabel < maxRequestCount;
     if (isAllowed){
       redis.hincrBy(label, Long.toString(currentTimeMillis), 1);
+      redis.expire(label, timeWindowSeconds);
     }
 
     return isAllowed;
